@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mouse Heatmap &amp; Drag Visualizer</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-dot"></div>
+        <div>
+          <h1>Mouse Heatmap</h1>
+          <span class="subtitle">Background Click &amp; Drag Tracer</span>
+        </div>
+      </div>
+
+      <div class="stats-strip">
+        <div class="stat-pill">
+          <span class="stat-label">Normal Clicks</span>
+          <strong id="statClicks">0</strong>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">Click + Typing</span>
+          <strong id="statTypingClicks" style="color:#facc15">0</strong>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">Drags</span>
+          <strong id="statDrags">0</strong>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">Drag Distance</span>
+          <strong id="statDragDist">0 px</strong>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">Monitors</span>
+          <strong id="statMonitors">1</strong>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button id="btnStatus" class="btn btn-status active" title="Pause or resume background mouse hook">
+          <span class="pulse-dot"></span>
+          <span id="statusText">Tracing Active</span>
+        </button>
+        <button id="btnLive" class="btn btn-toggle active" title="Auto-refresh canvas every 2 seconds">Live: On</button>
+        <button id="btnBackdrop" class="btn" title="Capture current desktop layout as an optional reference backdrop">Snap Screen</button>
+        <button id="btnExport" class="btn" title="Download recorded mouse trace as JSON">Export</button>
+        <button id="btnClear" class="btn btn-danger" title="Clear all recorded events">Clear</button>
+        <button id="btnStopTracer" class="btn btn-stop" title="Stop the background tracer and reset the dataset">Quit &amp; Reset</button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <aside class="sidebar">
+        <section class="panel">
+          <h2>Focus Mode</h2>
+          <div class="segmented" id="modeGroup">
+            <button data-mode="drags_clicks" class="active">Drags &amp; Clicks</button>
+            <button data-mode="drags">Drags Only</button>
+            <button data-mode="clicks">Clicks Only</button>
+            <button data-mode="typing_clicks">Click + Typing</button>
+            <button data-mode="all">All Movement</button>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2>Time Range</h2>
+          <div class="chip-grid" id="rangeGroup">
+            <button data-range="15m">15m</button>
+            <button data-range="1h">1h</button>
+            <button data-range="6h">6h</button>
+            <button data-range="today">Today</button>
+            <button data-range="24h" class="active">24h</button>
+            <button data-range="7d">7d</button>
+            <button data-range="all">All</button>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2>Mouse Button</h2>
+          <div class="chip-grid cols-4" id="buttonGroup">
+            <button data-btn="all" class="active">All</button>
+            <button data-btn="left">Left</button>
+            <button data-btn="right">Right</button>
+            <button data-btn="middle">Middle</button>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2>Heatmap Style</h2>
+          <label class="control-row">
+            <span>Palette</span>
+            <select id="paletteSelect">
+              <option value="inferno" selected>Inferno</option>
+              <option value="thermal">Thermal</option>
+              <option value="viridis">Viridis</option>
+              <option value="cyber">Neon Cyber</option>
+            </select>
+          </label>
+          <div class="palette-preview" id="palettePreview"></div>
+
+          <label class="slider-row">
+            <span>Radius <em id="radiusVal">32px</em></span>
+            <input id="radiusSlider" type="range" min="10" max="80" value="32" />
+          </label>
+          <label class="slider-row">
+            <span>Intensity <em id="intensityVal">0.55</em></span>
+            <input id="intensitySlider" type="range" min="10" max="150" value="55" />
+          </label>
+          <label class="slider-row">
+            <span>Heatmap Opacity <em id="opacityVal">85%</em></span>
+            <input id="opacitySlider" type="range" min="10" max="100" value="85" />
+          </label>
+        </section>
+
+        <section class="panel">
+          <h2>Layers</h2>
+          <label class="check-row"><input type="checkbox" id="chkHeatmap" checked /> <span>Heatmap Glow</span></label>
+          <label class="check-row"><input type="checkbox" id="chkDrags" checked /> <span>Drag Trails &amp; Arrows</span></label>
+          <label class="check-row"><input type="checkbox" id="chkClicks" checked /> <span>Normal Clicks</span></label>
+          <label class="check-row"><input type="checkbox" id="chkTypingClicks" checked /> <span>Click + Typing (Yellow)</span></label>
+          <label class="check-row"><input type="checkbox" id="chkMoves" /> <span>Background Move Path</span></label>
+          <label class="check-row"><input type="checkbox" id="chkMonitors" checked /> <span>Monitor Frames</span></label>
+          <label class="slider-row" id="backdropOpacityWrap">
+            <span>Screen Backdrop <em id="backdropOpacityVal">35%</em></span>
+            <input id="backdropOpacitySlider" type="range" min="0" max="90" value="35" />
+          </label>
+        </section>
+
+        <section class="panel">
+          <h2>Timeline Replay</h2>
+          <div class="playback-controls">
+            <button id="btnPlay" class="btn btn-primary">Play</button>
+            <select id="speedSelect" title="Playback speed">
+              <option value="500" selected>x500</option>
+              <option value="1000">x1000</option>
+              <option value="2000">x2000</option>
+            </select>
+            <button id="btnPlayReset" class="btn">Full</button>
+          </div>
+          <input id="timelineSlider" type="range" min="0" max="1000" value="1000" />
+          <div class="timeline-meta">
+            <span id="timelineCurrent">Showing 100%</span>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2>Button Breakdown</h2>
+          <div class="breakdown" id="breakdownList">
+            <div class="bd-row"><span class="dot left"></span><span>Left</span><strong id="bdLeft">0</strong></div>
+            <div class="bd-row"><span class="dot right"></span><span>Right</span><strong id="bdRight">0</strong></div>
+            <div class="bd-row"><span class="dot middle"></span><span>Middle</span><strong id="bdMiddle">0</strong></div>
+          </div>
+        </section>
+      </aside>
+
+      <main class="stage-wrap">
+        <div class="stage-toolbar">
+          <div class="legend">
+            <span class="legend-item"><i class="swatch left"></i>Left Drag / Click</span>
+            <span class="legend-item"><i class="swatch right"></i>Right Drag / Click</span>
+            <span class="legend-item"><i class="swatch middle"></i>Middle</span>
+            <span class="legend-item"><i class="swatch typing"></i>Click + Typing (&le;5s)</span>
+            <span class="legend-hint">Scroll to zoom · Drag canvas to pan</span>
+          </div>
+          <div class="zoom-controls">
+            <button id="btnFit" class="btn">Fit Screen</button>
+            <span id="zoomLabel" class="zoom-label">100%</span>
+          </div>
+        </div>
+
+        <div class="canvas-stage" id="canvasStage">
+          <canvas id="mainCanvas"></canvas>
+          <div id="emptyState" class="empty-state hidden">
+            <h3>Waiting for mouse activity</h3>
+            <p>Click or drag anywhere on your screen — the background tracer records your actions automatically.</p>
+          </div>
+          <div id="hoverTip" class="hover-tip hidden"></div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
