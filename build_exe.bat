@@ -7,8 +7,8 @@ if not exist "%CSC%" (
 )
 
 "%CSC%" /nologo /target:winexe /optimize+ ^
-  /win32icon:"%~dp0data\tray_icon.ico" ^
-  /out:"%~dp0MouseHeatmap_v3.exe" ^
+  /win32icon:"%~dp0assets\tray_icon.ico" ^
+  /out:"%~dp0MouseHeatmap.exe" ^
   /reference:System.dll ^
   /reference:System.Core.dll ^
   /reference:System.Drawing.dll ^
@@ -21,4 +21,4 @@ if not exist "%CSC%" (
   "%~dp0native\MainForm.cs"
 
 if %errorlevel% neq 0 exit /b %errorlevel%
-echo Built %~dp0MouseHeatmap_v3.exe successfully.
+echo Built %~dp0MouseHeatmap.exe successfully.

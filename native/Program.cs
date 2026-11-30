@@ -7,8 +7,8 @@ namespace MouseHeatmapApp
 {
     internal static class Program
     {
-        private const string MutexName = "Global\\MouseHeatmapV3SingleInstance";
-        private const string PipeName = "MouseHeatmapV3ShowPipe";
+        private const string MutexName = "Global\\MouseHeatmapSingleInstance";
+        private const string PipeName = "MouseHeatmapShowPipe";
 
         [STAThread]
         private static void Main()

@@ -97,7 +97,7 @@ namespace MouseHeatmapApp
             _monitors = Win32Hook.GetMonitors();
             _bounds = Win32Hook.GetVirtualBounds(_monitors);
 
-            Text = "Mouse Heatmap v3 — Click & Drag Tracer";
+            Text = "Mouse Heatmap — Click & Drag Tracer";
             Width = 1320;
             Height = 840;
             MinimumSize = new Size(960, 620);
@@ -196,7 +196,7 @@ namespace MouseHeatmapApp
             // Top bar using TableLayoutPanel so items never overlap
             TableLayoutPanel topBar = new TableLayoutPanel();
             topBar.Dock = DockStyle.Top;
-            topBar.Height = 60;
+            topBar.Height = 68;
             topBar.BackColor = PanelDark;
             topBar.Padding = new Padding(12, 8, 12, 8);
             topBar.ColumnCount = 3;
@@ -276,7 +276,7 @@ namespace MouseHeatmapApp
             // Left sidebar container with FlowLayoutPanel for zero-overlap vertical stacking
             Panel sidebarHost = new Panel();
             sidebarHost.Dock = DockStyle.Left;
-            sidebarHost.Width = 296;
+            sidebarHost.Width = 310;
             sidebarHost.BackColor = PanelDark;
             sidebarHost.Padding = new Padding(10, 8, 6, 10);
 
@@ -382,8 +382,8 @@ namespace MouseHeatmapApp
 
             AddSectionHeader(sidebar, "TIMELINE REPLAY");
             TableLayoutPanel playRow = new TableLayoutPanel();
-            playRow.Width = 254;
-            playRow.Height = 32;
+            playRow.Width = 268;
+            playRow.Height = 36;
             playRow.ColumnCount = 3;
             playRow.RowCount = 1;
             playRow.Margin = new Padding(0, 2, 0, 4);
@@ -394,7 +394,7 @@ namespace MouseHeatmapApp
             _btnPlay = MakeButton("Play", Color.FromArgb(14, 165, 233), Color.FromArgb(3, 21, 33));
             _btnPlay.AutoSize = false;
             _btnPlay.Dock = DockStyle.Fill;
-            _btnPlay.Margin = new Padding(0, 1, 4, 1);
+            _btnPlay.Margin = new Padding(0, 2, 4, 2);
             _btnPlay.Click += delegate
             {
                 _playing = !_playing;
@@ -408,7 +408,7 @@ namespace MouseHeatmapApp
                 BackColor = SurfaceDark,
                 ForeColor = TextLight,
                 Dock = DockStyle.Fill,
-                Margin = new Padding(2, 3, 4, 1)
+                Margin = new Padding(2, 4, 4, 2)
             };
             _cmbSpeed.Items.AddRange(new object[] { "x500", "x1000", "x2000" });
             _cmbSpeed.SelectedIndex = 0;
@@ -421,7 +421,7 @@ namespace MouseHeatmapApp
             Button btnFull = MakeButton("Full", SurfaceDark, TextLight);
             btnFull.AutoSize = false;
             btnFull.Dock = DockStyle.Fill;
-            btnFull.Margin = new Padding(2, 1, 0, 1);
+            btnFull.Margin = new Padding(2, 2, 0, 2);
             btnFull.Click += delegate
             {
                 _playing = false;
@@ -445,7 +445,7 @@ namespace MouseHeatmapApp
                 Value = 1000,
                 TickStyle = TickStyle.None,
                 AutoSize = false,
-                Width = 254,
+                Width = 268,
                 Height = 26,
                 Margin = new Padding(0, 2, 0, 2)
             };
@@ -473,14 +473,14 @@ namespace MouseHeatmapApp
 
             TableLayoutPanel stageBar = new TableLayoutPanel();
             stageBar.Dock = DockStyle.Top;
-            stageBar.Height = 38;
+            stageBar.Height = 42;
             stageBar.BackColor = Color.FromArgb(15, 20, 30);
             stageBar.Padding = new Padding(10, 4, 10, 4);
             stageBar.ColumnCount = 3;
             stageBar.RowCount = 1;
             stageBar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
             stageBar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            stageBar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 58f));
+            stageBar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 64f));
             stageBar.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
 
             Label legend = new Label();
@@ -491,6 +491,7 @@ namespace MouseHeatmapApp
             legend.AutoEllipsis = true;
 
             Button btnFit = MakeButton("Fit Screen", SurfaceDark, TextLight);
+            btnFit.Anchor = AnchorStyles.None;
             btnFit.Margin = new Padding(6, 2, 6, 2);
             btnFit.Click += delegate { FitViewToBounds(); RedrawCanvas(); };
 
@@ -534,6 +535,7 @@ namespace MouseHeatmapApp
         {
             Button b = new Button();
             b.Text = text;
+            b.UseMnemonic = false;
             b.FlatStyle = FlatStyle.Flat;
             b.FlatAppearance.BorderColor = BorderDark;
             b.BackColor = bg;
@@ -562,13 +564,13 @@ namespace MouseHeatmapApp
         private void AddCombo(FlowLayoutPanel parent, string label, string[] items, int defaultIdx, out ComboBox combo)
         {
             TableLayoutPanel row = new TableLayoutPanel();
-            row.Width = 254;
-            row.Height = 28;
+            row.Width = 268;
+            row.Height = 32;
             row.ColumnCount = 2;
             row.RowCount = 1;
             row.Margin = new Padding(0, 2, 0, 3);
-            row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42f));
-            row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58f));
+            row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45f));
+            row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55f));
 
             Label lbl = new Label { Text = label, ForeColor = TextLight, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
             combo = new ComboBox
@@ -589,8 +591,8 @@ namespace MouseHeatmapApp
         private void AddSlider(FlowLayoutPanel parent, string label, string initialValue, int min, int max, int val, out TrackBar trk, out Label valLabel)
         {
             TableLayoutPanel header = new TableLayoutPanel();
-            header.Width = 254;
-            header.Height = 18;
+            header.Width = 268;
+            header.Height = 20;
             header.ColumnCount = 2;
             header.RowCount = 1;
             header.Margin = new Padding(0, 4, 0, 0);
@@ -610,7 +612,7 @@ namespace MouseHeatmapApp
                 Value = val,
                 TickStyle = TickStyle.None,
                 AutoSize = false,
-                Width = 254,
+                Width = 268,
                 Height = 26,
                 Margin = new Padding(0, 0, 0, 2)
             };
@@ -622,6 +624,7 @@ namespace MouseHeatmapApp
             chk = new CheckBox
             {
                 Text = label,
+                UseMnemonic = false,
                 Checked = checkedState,
                 ForeColor = TextLight,
                 AutoSize = true,

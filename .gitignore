@@ -1,0 +1,17 @@
+# Runtime & database artifacts
+data/
+python/data/
+*.db
+*.db-wal
+*.db-shm
+runtime.json
+
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Temporary test executables & build outputs
+tests/*.exe
+MouseHeatmap_v*.exe
+*.pdb

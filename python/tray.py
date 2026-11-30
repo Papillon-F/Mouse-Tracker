@@ -99,6 +99,9 @@ def _build_heatmap_ico(size: int = 32) -> bytes:
 
 
 def ensure_tray_icon_file() -> Path:
+    repo_ico = Path(__file__).resolve().parent.parent / "assets" / "tray_icon.ico"
+    if repo_ico.exists():
+        return repo_ico
     ensure_data_dir()
     ico_path = DATA_DIR / "tray_icon.ico"
     if not ico_path.exists():

@@ -1,45 +1,59 @@
-# Mouse Heatmap & Drag Tracer
+# Mouse Tracker — Click, Drag & Typing Heatmap
 
-A standalone Windows `.exe` (`MouseHeatmap.exe`) and Python-based local mouse tracer & heatmap visualizer focused on **clicks** and **drag paths**.
+![Mouse Tracker Demo](demo.png)
 
-## Standalone `.exe` (Recommended)
+A lightweight, privacy-first Windows desktop app (`MouseHeatmap.exe`) that traces your global mouse **clicks**, **drag paths**, and **click-to-typing** interactions in the background and renders them as an interactive heatmap with timeline replay.
 
-Double-click **[MouseHeatmap.exe](MouseHeatmap.exe)** — everything is bundled into a single ~53 KB Windows executable with zero dependencies:
+## Quick Start
 
-- **Toolbar & System Tray Icon:** Shows the thermal heatmap icon in your Windows taskbar while open and in your bottom-right Windows system tray while running.
-- **Start / Pause / Stop & Reset:**
-  - Tracing starts automatically when opened; use **Start Tracing**, **Pause**, or **Stop & Reset** in the top bar (or right-click the tray icon).
-  - Clicking **Stop & Reset** (or exiting the app) stops the mouse hook and resets the dataset.
-  - Clicking **Minimize to Tray** (or choosing **No** when closing the window) keeps it tracing quietly in the system tray with the icon visible in the bottom bar; click the tray icon to reopen the visualizer anytime.
-- **Rebuilding from source:** Run `build_exe.bat` (uses Windows built-in `csc.exe`).
+1. Download or clone this repository.
+2. Double-click **`MouseHeatmap.exe`** — zero installation or runtime dependencies required.
+3. Minimize to the Windows system tray anytime; click the tray icon to reopen the visualizer, or click **Stop & Reset** / exit to clear the session dataset.
 
-## Python Version (Optional)
+## Features
 
-- **Open the app anytime:** Double-click `Open Visualizer.bat`
-  - If the background tracer is not running yet, it starts silently in your Windows system tray and opens the interactive visualizer window.
-  - If the background tracer is already running, it opens the visualizer immediately with all accumulated data.
-- **Start silently in the background only:** Double-click `Start Background Tracer.bat`
-  - Adds a thermal heatmap icon to your Windows system tray (bottom-right notification area).
-  - Double-click the tray icon anytime to open the visualizer, or right-click to **Pause/Resume** or **Quit & Reset Dataset**.
-- **Close the background tracer & reset dataset:**
-  - Click **Quit & Reset** in the top-right of the visualizer window, OR
-  - Double-click `Stop Background Tracer.bat`, OR
-  - Right-click the system tray icon → **Quit & Reset Dataset**.
-  - Closing the background tracer automatically clears/resets the recorded dataset (`data/mouse_trace.db`).
+- **Drags (`Cyan` / `Pink` / `Purple`):** Records full press → move → release trajectories with directional arrowheads and path-length stats.
+- **Normal Clicks:** Color-coded by mouse button (Left = Blue, Right = Pink, Middle = Purple).
+- **Click + Typing (`Yellow`, Exclusive):** Detects when a non-modifier keystroke occurs within 5 seconds of a click (without logging key text) and highlights that click exclusively in yellow.
+- **Interactive Heatmap:** Supports `Inferno`, `Thermal`, `Viridis`, and `Neon Cyber` palettes, plus adjustable radius, intensity, opacity, zoom/pan, and hover inspection tooltips.
+- **Timeline Replay:** Scrub or animate your mouse history at **`x500`**, **`x1000`**, or **`x2000`** speed.
+- **Snap Screen Backdrop:** Optionally capture a one-time desktop snapshot behind the heatmap to inspect which UI regions were clicked or dragged.
+- **Export JSON:** Export session events locally as JSON.
 
-## What It Captures & Visualizes
+## Color Legend
 
-- **Drags:** Button press → movement trajectory → release (when movement exceeds 6 px). Visualized both as heatmap intensity lanes and directional vector trails (start dot → path → arrowhead, color-coded by Left/Right/Middle button).
-- **Clicks:** Press and release without dragging. Visualized as heatmap hotspots and crisp click rings.
-- **Background Movement:** Throttled background cursor path (`All Movement` mode or `Background Move Path` layer).
-- **Interactive Controls:**
-  - Focus Modes: `Drags & Clicks`, `Drags Only`, `Clicks Only`, `All Movement`
-  - Time range (`15m`, `1h`, `6h`, `Today`, `24h`, `7d`, `All`) & mouse button filters
-  - Color palettes (`Inferno`, `Thermal`, `Viridis`, `Neon Cyber`), radius, intensity, and opacity sliders
-  - **Timeline Replay:** Animate clicks and drags chronologically
-  - **Snap Screen:** Capture an optional desktop snapshot behind the heatmap so you can see which UI regions were clicked/dragged
-  - **Export / Clear:** Export recorded traces as JSON or clear history
+| Color | Event Type |
+| --- | --- |
+| Blue | Left Click / Drag |
+| Pink | Right Click / Drag |
+| Purple | Middle Click / Drag |
+| Yellow | Click + Typing (within 5s, exclusive to normal clicks) |
 
-## Data & Privacy
+## Repository Structure
 
-All recorded events stay strictly on your machine inside `data/mouse_trace.db` (SQLite). No network requests leave `127.0.0.1`.
+```text
+Mouse-Tracker/
+├── MouseHeatmap.exe   # Standalone Windows application
+├── demo.png           # Application preview banner
+├── build_exe.bat      # Builds MouseHeatmap.exe using Windows csc.exe
+├── assets/            # Application icon
+├── native/            # C# WinForms + Win32 WH_MOUSE_LL / WH_KEYBOARD_LL source
+├── python/            # Optional Python + local HTML5 Canvas web UI implementation
+└── tests/             # C# and Python unit/smoke tests
+```
+
+## Build From Source
+
+Requires Windows (.NET Framework 4.x `csc.exe`, preinstalled on Windows 10/11):
+
+```bat
+build_exe.bat
+```
+
+## Optional Python + Web UI Version
+
+Inside `python/`, you can also run the local SQLite + HTML5 Canvas version (`Open Visualizer.bat`, `Start Background Tracer.bat`, `Stop Background Tracer.bat`) with Python 3.12+.
+
+## Privacy
+
+All mouse and keystroke-timing events stay strictly in local memory (`MouseHeatmap.exe`) or local SQLite (`python/data/mouse_trace.db`). No key characters are stored and no data leaves your machine.
