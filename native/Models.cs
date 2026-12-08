@@ -46,6 +46,15 @@ namespace MouseHeatmapApp
         public int Y;
     }
 
+    public sealed class WheelEvent
+    {
+        public long Id;
+        public long TsMs;
+        public int X;
+        public int Y;
+        public int Delta;
+    }
+
     public sealed class MonitorRect
     {
         public int Id;
@@ -62,7 +71,9 @@ namespace MouseHeatmapApp
         public List<ClickEvent> Clicks;
         public List<DragEvent> Drags;
         public List<MoveEvent> Moves;
+        public List<WheelEvent> Wheels;
         public int NormalClickCount;
+        public int WheelCount;
         public int TypingClickCount;
         public int LeftCount;
         public int RightCount;
@@ -127,6 +138,7 @@ namespace MouseHeatmapApp
         private readonly List<ClickEvent> _clicks = new List<ClickEvent>();
         private readonly List<DragEvent> _drags = new List<DragEvent>();
         private readonly List<MoveEvent> _moves = new List<MoveEvent>();
+        private readonly List<WheelEvent> _wheels = new List<WheelEvent>();
         private readonly Dictionary<string, ActivePress> _activePresses = new Dictionary<string, ActivePress>();
         private ClickEvent _pendingTypingClick;
         private long _lastTypingKeyMs;
@@ -159,6 +171,7 @@ namespace MouseHeatmapApp
                 _clicks.Clear();
                 _drags.Clear();
                 _moves.Clear();
+                _wheels.Clear();
                 _activePresses.Clear();
                 _pendingTypingClick = null;
                 _lastTypingKeyMs = 0;
@@ -201,6 +214,21 @@ namespace MouseHeatmapApp
                                 _pendingTypingClick = null;
                             }
                         }
+                        continue;
+                    }
+
+                    if (ev.MsgId == Win32Hook.WM_MOUSEWHEEL)
+                    {
+                        int delta = (short)((ev.MouseData >> 16) & 0xFFFF);
+                        _wheels.Add(new WheelEvent
+                        {
+                            Id = _nextId++,
+                            TsMs = ev.TsMs,
+                            X = ev.X,
+                            Y = ev.Y,
+                            Delta = delta
+                        });
+                        changed = true;
                         continue;
                     }
 
@@ -347,7 +375,8 @@ namespace MouseHeatmapApp
                 {
                     Clicks = new List<ClickEvent>(),
                     Drags = new List<DragEvent>(),
-                    Moves = new List<MoveEvent>()
+                    Moves = new List<MoveEvent>(),
+                    Wheels = new List<WheelEvent>()
                 };
 
                 for (int i = 0; i < _clicks.Count; i++)
@@ -375,6 +404,15 @@ namespace MouseHeatmapApp
                     else if (d.Button == "middle") res.MiddleCount++;
                 }
 
+                for (int i = 0; i < _wheels.Count; i++)
+                {
+                    WheelEvent w = _wheels[i];
+                    if (btn != null) continue;
+                    if (sinceMs.HasValue && w.TsMs < sinceMs.Value) continue;
+                    res.Wheels.Add(w);
+                    res.WheelCount++;
+                }
+
                 if (includeMoves)
                 {
                     int start = Math.Max(0, _moves.Count - 12000);
@@ -399,6 +437,7 @@ namespace MouseHeatmapApp
             payload["clicks"] = all.Clicks;
             payload["drags"] = all.Drags;
             payload["moves"] = all.Moves;
+            payload["wheels"] = all.Wheels;
             JavaScriptSerializer serializer = new JavaScriptSerializer();
             serializer.MaxJsonLength = 64 * 1024 * 1024;
             return serializer.Serialize(payload);

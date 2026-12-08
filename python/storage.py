@@ -79,7 +79,9 @@ class TraceStorage:
             )
             cur.execute("CREATE INDEX IF NOT EXISTS idx_clicks_ts ON clicks(ts_ms);")
             cur.execute("CREATE INDEX IF NOT EXISTS idx_drags_ts ON drags(ts_start_ms);")
+            cur.execute("CREATE TABLE IF NOT EXISTS wheels (id INTEGER PRIMARY KEY AUTOINCREMENT, ts_ms INTEGER NOT NULL, x INTEGER NOT NULL, y INTEGER NOT NULL, delta INTEGER NOT NULL);")
             cur.execute("CREATE INDEX IF NOT EXISTS idx_moves_ts ON moves(ts_ms);")
+            cur.execute("CREATE INDEX IF NOT EXISTS idx_wheels_ts ON wheels(ts_ms);")
             self._conn.commit()
 
     def insert_batch(
@@ -87,9 +89,11 @@ class TraceStorage:
         clicks: list[tuple[Any, ...]],
         drags: list[tuple[int, int, str, int, int, int, int, float, float, str]],
         moves: list[tuple[int, int, int]],
+        wheels: list[tuple[int, int, int, int]] | None = None,
     ) -> list[int]:
         """Persist batches of clicks, drags, and moves; return inserted click IDs."""
-        if not clicks and not drags and not moves:
+        wheels = wheels or []
+        if not clicks and not drags and not moves and not wheels:
             return []
         inserted_click_ids: list[int] = []
         with self._lock:
@@ -127,6 +131,11 @@ class TraceStorage:
                     "INSERT INTO moves (ts_ms, x, y) VALUES (?, ?, ?)",
                     moves,
                 )
+            if wheels:
+                cur.executemany(
+                    "INSERT INTO wheels (ts_ms, x, y, delta) VALUES (?, ?, ?, ?)",
+                    wheels,
+                )
             self._conn.commit()
         return inserted_click_ids
 
@@ -147,12 +156,14 @@ class TraceStorage:
             clicks_n = cur.execute("SELECT COUNT(*) FROM clicks").fetchone()[0]
             drags_n = cur.execute("SELECT COUNT(*) FROM drags").fetchone()[0]
             moves_n = cur.execute("SELECT COUNT(*) FROM moves").fetchone()[0]
+            wheels_n = cur.execute("SELECT COUNT(*) FROM wheels").fetchone()[0]
             first_ts = cur.execute(
                 """
                 SELECT MIN(ts) FROM (
                     SELECT MIN(ts_ms) AS ts FROM clicks
                     UNION ALL SELECT MIN(ts_start_ms) FROM drags
                     UNION ALL SELECT MIN(ts_ms) FROM moves
+                    UNION ALL SELECT MIN(ts_ms) FROM wheels
                 )
                 """
             ).fetchone()[0]
@@ -162,6 +173,7 @@ class TraceStorage:
                     SELECT MAX(ts_ms) AS ts FROM clicks
                     UNION ALL SELECT MAX(ts_start_ms) FROM drags
                     UNION ALL SELECT MAX(ts_ms) FROM moves
+                    UNION ALL SELECT MAX(ts_ms) FROM wheels
                 )
                 """
             ).fetchone()[0]
@@ -170,6 +182,7 @@ class TraceStorage:
             "clicks": int(clicks_n),
             "drags": int(drags_n),
             "moves": int(moves_n),
+            "wheels": int(wheels_n),
             "first_ts_ms": first_ts,
             "last_ts_ms": last_ts,
             "db_bytes": int(size_bytes),
@@ -226,6 +239,20 @@ class TraceStorage:
             click_rows = cur.execute(click_sql, click_params).fetchall()
             drag_rows = cur.execute(drag_sql, drag_params).fetchall()
 
+            wheel_sql = "SELECT id, ts_ms, x, y, delta FROM wheels"
+            wheel_where: list[str] = []
+            wheel_params: list[Any] = []
+            if since_ms is not None:
+                wheel_where.append("ts_ms >= ?")
+                wheel_params.append(since_ms)
+            if until_ms is not None:
+                wheel_where.append("ts_ms <= ?")
+                wheel_params.append(until_ms)
+            if wheel_where:
+                wheel_sql += " WHERE " + " AND ".join(wheel_where)
+            wheel_sql += " ORDER BY ts_ms ASC"
+            wheel_rows = [] if btn_filter else cur.execute(wheel_sql, wheel_params).fetchall()
+
             move_rows: list[sqlite3.Row] = []
             if include_moves:
                 move_where: list[str] = []
@@ -274,6 +301,7 @@ class TraceStorage:
             for r in drag_rows
         ]
         moves = [[r["x"], r["y"], r["ts_ms"]] for r in move_rows]
+        wheels = [{"id": r["id"], "ts": r["ts_ms"], "x": r["x"], "y": r["y"], "delta": r["delta"]} for r in wheel_rows]
 
         button_counts: dict[str, int] = {"left": 0, "right": 0, "middle": 0, "other": 0}
         normal_click_count = 0
@@ -296,12 +324,14 @@ class TraceStorage:
             "clicks": clicks,
             "drags": drags,
             "moves": moves,
+            "wheels": wheels,
             "summary": {
                 "clickCount": len(clicks),
                 "normalClickCount": normal_click_count,
                 "typingClickCount": typing_click_count,
                 "dragCount": len(drags),
                 "moveCount": len(moves),
+                "wheelCount": len(wheels),
                 "totalDragPx": round(total_drag_px, 1),
                 "avgDragPx": round(avg_drag_px, 1),
                 "buttonCounts": button_counts,
@@ -316,6 +346,7 @@ class TraceStorage:
             cur.execute("DELETE FROM clicks;")
             cur.execute("DELETE FROM drags;")
             cur.execute("DELETE FROM moves;")
+            cur.execute("DELETE FROM wheels;")
             self._conn.commit()
             try:
                 cur.execute("VACUUM;")

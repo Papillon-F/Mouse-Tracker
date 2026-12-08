@@ -54,6 +54,7 @@
     showClicks: true,
     showTypingClicks: true,
     showMoves: false,
+    showWheels: true,
     showMonitors: true,
     live: true,
     paused: false,
@@ -68,6 +69,7 @@
     clicks: [],
     drags: [],
     moves: [],
+    wheels: [],
     summary: null,
 
     // View transform (screen world -> canvas CSS pixels)
@@ -86,6 +88,7 @@
     statClicks: document.getElementById("statClicks"),
     statTypingClicks: document.getElementById("statTypingClicks"),
     statDrags: document.getElementById("statDrags"),
+    statWheels: document.getElementById("statWheels"),
     statDragDist: document.getElementById("statDragDist"),
     statMonitors: document.getElementById("statMonitors"),
     btnStatus: document.getElementById("btnStatus"),
@@ -110,6 +113,7 @@
     chkClicks: document.getElementById("chkClicks"),
     chkTypingClicks: document.getElementById("chkTypingClicks"),
     chkMoves: document.getElementById("chkMoves"),
+    chkWheels: document.getElementById("chkWheels"),
     chkMonitors: document.getElementById("chkMonitors"),
     backdropOpacitySlider: document.getElementById("backdropOpacitySlider"),
     backdropOpacityVal: document.getElementById("backdropOpacityVal"),
@@ -217,8 +221,9 @@
     const clicks = state.clicks;
     const drags = state.drags;
     const moves = state.moves;
+    const wheels = state.wheels;
     if (state.playbackProgress >= 0.999) {
-      return { clicks, drags, moves };
+      return { clicks, drags, moves, wheels };
     }
     let minTs = Infinity;
     let maxTs = -Infinity;
@@ -234,6 +239,10 @@
       if (m[2] < minTs) minTs = m[2];
       if (m[2] > maxTs) maxTs = m[2];
     }
+    for (const w of wheels) {
+      if (w.ts < minTs) minTs = w.ts;
+      if (w.ts > maxTs) maxTs = w.ts;
+    }
     if (!Number.isFinite(minTs) || maxTs <= minTs) {
       return { clicks, drags, moves };
     }
@@ -242,6 +251,7 @@
       clicks: clicks.filter((c) => c.ts <= cutoff),
       drags: drags.filter((d) => d.tsStart <= cutoff),
       moves: moves.filter((m) => m[2] <= cutoff),
+      wheels: wheels.filter((w) => w.ts <= cutoff),
     };
   }
 
@@ -275,13 +285,18 @@
 
     const incNormalClicks = (state.mode === "drags_clicks" || state.mode === "clicks" || state.mode === "all") && state.showClicks;
     const incTypingClicks = state.mode === "typing_clicks" || ((state.mode === "drags_clicks" || state.mode === "clicks" || state.mode === "all") && state.showTypingClicks);
-    const includeDrags = state.mode === "drags_clicks" || state.mode === "drags" || state.mode === "all";
+    const includeDrags = (state.mode === "drags_clicks" || state.mode === "drags" || state.mode === "all") && state.showDrags;
+    const includeWheels = (state.mode === "drags_clicks" || state.mode === "all") && state.showWheels;
     const includeMoves = state.mode === "all";
 
     if (includeMoves) {
       for (let i = 0; i < slice.moves.length; i++) {
         stamp(slice.moves[i][0], slice.moves[i][1], 0.35);
       }
+    }
+
+    if (includeWheels) {
+      for (const w of slice.wheels) stamp(w.x, w.y, 0.65);
     }
 
     if (includeDrags) {
@@ -391,6 +406,11 @@
       ctx.restore();
     }
 
+    // Wheel events
+    if (state.showWheels && (state.mode === "drags_clicks" || state.mode === "all")) {
+      for (const w of slice.wheels) drawWheelMarker(w);
+    }
+
     // Background mouse move paths
     if (state.showMoves && slice.moves.length > 1) {
       ctx.save();
@@ -448,7 +468,7 @@
 
     ctx.restore();
 
-    const hasAny = slice.clicks.length > 0 || slice.drags.length > 0 || (state.showMoves && slice.moves.length > 0);
+    const hasAny = slice.clicks.length > 0 || slice.drags.length > 0 || slice.wheels.length > 0 || (state.showMoves && slice.moves.length > 0);
     els.emptyState.classList.toggle("hidden", hasAny);
   }
 
@@ -513,6 +533,26 @@
     ctx.restore();
   }
 
+  function drawWheelMarker(w) {
+    const [cx, cy] = worldToCanvas(w.x, w.y);
+    const color = w.delta >= 0 ? "#fbbf24" : "#2dd4bf";
+    const dir = w.delta >= 0 ? -1 : 1;
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 5, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx, cy + dir * 7);
+    ctx.lineTo(cx - 3, cy + dir * 2);
+    ctx.lineTo(cx + 3, cy + dir * 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
   function drawClickMarker(c, isHovered) {
     const color = c.isTyping ? TYPING_COLOR : (BUTTON_COLORS[c.button] || BUTTON_COLORS.left);
     const [cx, cy] = worldToCanvas(c.x, c.y);
@@ -539,6 +579,7 @@
     els.statClicks.textContent = normalCnt.toLocaleString();
     if (els.statTypingClicks) els.statTypingClicks.textContent = typingCnt.toLocaleString();
     els.statDrags.textContent = s.dragCount.toLocaleString();
+    if (els.statWheels) els.statWheels.textContent = (s.wheelCount || 0).toLocaleString();
     const dist = s.totalDragPx >= 10000
       ? `${(s.totalDragPx / 1000).toFixed(1)}k px`
       : `${Math.round(s.totalDragPx).toLocaleString()} px`;
@@ -566,6 +607,7 @@
         state.clicks = data.clicks || [];
         state.drags = data.drags || [];
         state.moves = data.moves || [];
+        state.wheels = data.wheels || [];
         state.summary = data.summary || null;
         if (data.monitors && data.monitors.length) {
           state.monitors = data.monitors;
@@ -725,10 +767,11 @@
   });
 
   els.chkHeatmap.addEventListener("change", () => { state.showHeatmap = els.chkHeatmap.checked; heatDirty = true; render(); });
-  els.chkDrags.addEventListener("change", () => { state.showDrags = els.chkDrags.checked; render(); });
+  els.chkDrags.addEventListener("change", () => { state.showDrags = els.chkDrags.checked; heatDirty = true; render(); });
   els.chkClicks.addEventListener("change", () => { state.showClicks = els.chkClicks.checked; heatDirty = true; render(); });
   els.chkTypingClicks.addEventListener("change", () => { state.showTypingClicks = els.chkTypingClicks.checked; heatDirty = true; render(); });
   els.chkMoves.addEventListener("change", () => { state.showMoves = els.chkMoves.checked; fetchData(); });
+  els.chkWheels.addEventListener("change", () => { state.showWheels = els.chkWheels.checked; heatDirty = true; render(); });
   els.chkMonitors.addEventListener("change", () => { state.showMonitors = els.chkMonitors.checked; render(); });
 
   els.backdropOpacitySlider.addEventListener("input", () => {
@@ -847,6 +890,10 @@
     for (const m of state.moves) {
       if (m[2] < minTs) minTs = m[2];
       if (m[2] > maxTs) maxTs = m[2];
+    }
+    for (const w of state.wheels) {
+      if (w.ts < minTs) minTs = w.ts;
+      if (w.ts > maxTs) maxTs = w.ts;
     }
     return Number.isFinite(minTs) && maxTs > minTs ? maxTs - minTs : 0;
   }

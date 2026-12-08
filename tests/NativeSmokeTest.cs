@@ -49,9 +49,9 @@ internal static class NativeSmokeTest
         store.ProcessBatch(batch);
 
         QueryResult q = store.Query(null, "all", true);
-        if (q.Clicks.Count != 2 || q.NormalClickCount != 1 || q.TypingClickCount != 1 || q.Drags.Count != 1 || q.Moves.Count != 1)
+        if (q.Clicks.Count != 2 || q.NormalClickCount != 1 || q.TypingClickCount != 1 || q.Drags.Count != 1 || q.Moves.Count != 1 || q.Wheels.Count != 1 || q.WheelCount != 1)
             throw new Exception("Unexpected classification counts");
-        if (q.Clicks[0].IsTypingClick || !q.Clicks[1].IsTypingClick || q.Clicks[1].KeyCount != 2)
+        if (q.Clicks[0].IsTypingClick || !q.Clicks[1].IsTypingClick || q.Clicks[1].KeyCount != 2 || q.Wheels[0].Delta != 120)
             throw new Exception("Exclusivity or key count check failed");
 
         List<MonitorRect> mons = Win32Hook.GetMonitors();
@@ -91,10 +91,10 @@ internal static class NativeSmokeTest
 
         store.ResetAll();
         QueryResult q2 = store.Query(null, "all", true);
-        if (q2.Clicks.Count != 0 || q2.Drags.Count != 0 || q2.Moves.Count != 0)
+        if (q2.Clicks.Count != 0 || q2.Drags.Count != 0 || q2.Moves.Count != 0 || q2.Wheels.Count != 0)
             throw new Exception("ResetAll did not clear dataset");
 
-        Console.WriteLine("NativeSmokeTest OK: normal={0} typing={1} drags={2} moves={3} mons={4} layout=OK speeds=x500/x1000/x2000",
-            q.NormalClickCount, q.TypingClickCount, q.Drags.Count, q.Moves.Count, mons.Count);
+        Console.WriteLine("NativeSmokeTest OK: normal={0} typing={1} drags={2} wheels={3} moves={4} mons={5} layout=OK speeds=x500/x1000/x2000",
+            q.NormalClickCount, q.TypingClickCount, q.Drags.Count, q.Wheels.Count, q.Moves.Count, mons.Count);
     }
 }

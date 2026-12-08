@@ -10,12 +10,26 @@ from pathlib import Path
 import threading
 import time
 from typing import Any, Callable
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 from config import WEB_DIR, get_monitors, get_virtual_bounds
 from hook import MouseTracer
 from screen_capture import capture_virtual_screen_png
 from storage import TraceStorage
+
+
+def _resolve_static_file(web_dir: Path, request_path: str) -> Path | None:
+    try:
+        root = web_dir.resolve()
+        rel_url = unquote(urlparse(request_path).path, errors="strict")
+        if "\x00" in rel_url:
+            return None
+        rel = rel_url.lstrip("/\\")
+        candidate = (root / rel).resolve()
+        candidate.relative_to(root)
+        return candidate if candidate.is_file() else None
+    except (OSError, RuntimeError, UnicodeError, ValueError):
+        return None
 
 
 def _parse_range_since_ms(range_name: str) -> int | None:
@@ -150,9 +164,9 @@ class LocalHeatmapServer:
                     return
 
                 # Static files from web/
-                rel = "index.html" if path == "/" else path.lstrip("/")
-                target = (WEB_DIR / rel).resolve()
-                if not str(target).startswith(str(WEB_DIR.resolve())) or not target.is_file():
+                request_path = "/index.html" if path == "/" else path
+                target = _resolve_static_file(WEB_DIR, request_path)
+                if target is None:
                     self.send_error(HTTPStatus.NOT_FOUND, "Not Found")
                     return
                 ctype, _ = mimetypes.guess_type(str(target))

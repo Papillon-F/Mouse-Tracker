@@ -11,7 +11,7 @@ from urllib.request import Request, urlopen
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "python"))
 
-from hook import MouseTracer, WM_KEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_RBUTTONDOWN, WM_RBUTTONUP
+from hook import MouseTracer, WM_KEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONDOWN, WM_RBUTTONUP, is_ignored_vk
 from server import LocalHeatmapServer
 from storage import TraceStorage
 
@@ -41,6 +41,7 @@ class MouseHeatmapTests(unittest.TestCase):
                 (WM_RBUTTONUP, 450, 480, 0, 2140),
                 # Simulate background move
                 (WM_MOUSEMOVE, 600, 600, 0, 3000),
+                (WM_MOUSEWHEEL, 600, 600, 120 << 16, 3050),
             ]
         )
         self.tracer._flush_once()
@@ -61,6 +62,15 @@ class MouseHeatmapTests(unittest.TestCase):
         self.assertGreaterEqual(len(drag["path"]), 3)
 
         self.assertEqual(len(res["moves"]), 1)
+        self.assertEqual(len(res["wheels"]), 1)
+        self.assertEqual(res["wheels"][0]["delta"], 120)
+        self.assertEqual(res["summary"]["wheelCount"], 1)
+
+    def test_navigation_key_predicate(self) -> None:
+        for vk in (0x09, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x2D, 0x2E):
+            self.assertTrue(is_ignored_vk(vk))
+        for vk in (0x08, 0x0D, 0x20, 0x41):
+            self.assertFalse(is_ignored_vk(vk))
 
     def test_click_plus_typing_exclusivity(self) -> None:
         # Click 1: normal click (typing occurs after 5000ms window or superseded)

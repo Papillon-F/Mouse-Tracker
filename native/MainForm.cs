@@ -24,8 +24,8 @@ namespace MouseHeatmapApp
 
         private List<MonitorRect> _monitors;
         private Rectangle _bounds;
-        private QueryResult _currentData = new QueryResult { Clicks = new List<ClickEvent>(), Drags = new List<DragEvent>(), Moves = new List<MoveEvent>() };
-        private QueryResult _slicedData = new QueryResult { Clicks = new List<ClickEvent>(), Drags = new List<DragEvent>(), Moves = new List<MoveEvent>() };
+        private QueryResult _currentData = new QueryResult { Clicks = new List<ClickEvent>(), Drags = new List<DragEvent>(), Moves = new List<MoveEvent>(), Wheels = new List<WheelEvent>() };
+        private QueryResult _slicedData = new QueryResult { Clicks = new List<ClickEvent>(), Drags = new List<DragEvent>(), Moves = new List<MoveEvent>(), Wheels = new List<WheelEvent>() };
         private Bitmap _backdrop;
         private long _lastRenderedRev = -1;
         private bool _heatDirty = true;
@@ -73,6 +73,7 @@ namespace MouseHeatmapApp
         private CheckBox _chkClicks;
         private CheckBox _chkTypingClicks;
         private CheckBox _chkMoves;
+        private CheckBox _chkWheels;
         private CheckBox _chkMonitors;
         private Button _btnPlay;
         private ComboBox _cmbSpeed;
@@ -357,7 +358,7 @@ namespace MouseHeatmapApp
             _chkHeat.CheckedChanged += delegate { _opts.ShowHeatmap = _chkHeat.Checked; _heatDirty = true; RedrawCanvas(); };
 
             AddCheck(sidebar, "Drag Trails & Arrows", true, out _chkDrags);
-            _chkDrags.CheckedChanged += delegate { _opts.ShowDrags = _chkDrags.Checked; RedrawCanvas(); };
+            _chkDrags.CheckedChanged += delegate { _opts.ShowDrags = _chkDrags.Checked; _heatDirty = true; RedrawCanvas(); };
 
             AddCheck(sidebar, "Normal Clicks", true, out _chkClicks);
             _chkClicks.CheckedChanged += delegate { _opts.ShowClicks = _chkClicks.Checked; _heatDirty = true; RedrawCanvas(); };
@@ -367,6 +368,9 @@ namespace MouseHeatmapApp
 
             AddCheck(sidebar, "Background Move Path", false, out _chkMoves);
             _chkMoves.CheckedChanged += delegate { _opts.ShowMoves = _chkMoves.Checked; PollData(true); };
+
+            AddCheck(sidebar, "Wheel Events", true, out _chkWheels);
+            _chkWheels.CheckedChanged += delegate { _opts.ShowWheels = _chkWheels.Checked; _heatDirty = true; RedrawCanvas(); };
 
             AddCheck(sidebar, "Monitor Frames", true, out _chkMonitors);
             _chkMonitors.CheckedChanged += delegate { _opts.ShowMonitors = _chkMonitors.Checked; RedrawCanvas(); };
@@ -705,10 +709,11 @@ namespace MouseHeatmapApp
                 ? string.Format("{0:0.0}k px", _currentData.TotalDragPx / 1000.0)
                 : string.Format("{0:N0} px", Math.Round(_currentData.TotalDragPx));
             _lblStats.Text = string.Format(
-                "Normal Clicks: {0:N0}   |   Click+Typing: {1:N0}   |   Drags: {2:N0}   |   Drag: {3}",
+                "Normal Clicks: {0:N0}   |   Click+Typing: {1:N0}   |   Drags: {2:N0}   |   Wheels: {3:N0}   |   Drag: {4}",
                 _currentData.NormalClickCount,
                 _currentData.TypingClickCount,
                 _currentData.Drags.Count,
+                _currentData.WheelCount,
                 distStr);
             _lblBreakdown.Text = string.Format(
                 "Left: {0:N0}   Right: {1:N0}   Middle: {2:N0}",
@@ -737,6 +742,12 @@ namespace MouseHeatmapApp
                 if (d.TsStartMs < minTs) minTs = d.TsStartMs;
                 if (d.TsEndMs > maxTs) maxTs = d.TsEndMs;
             }
+            for (int i = 0; i < _currentData.Wheels.Count; i++)
+            {
+                long t = _currentData.Wheels[i].TsMs;
+                if (t < minTs) minTs = t;
+                if (t > maxTs) maxTs = t;
+            }
             for (int i = 0; i < _currentData.Moves.Count; i++)
             {
                 long t = _currentData.Moves[i].TsMs;
@@ -750,7 +761,8 @@ namespace MouseHeatmapApp
             {
                 Clicks = new List<ClickEvent>(),
                 Drags = new List<DragEvent>(),
-                Moves = new List<MoveEvent>()
+                Moves = new List<MoveEvent>(),
+                Wheels = new List<WheelEvent>()
             };
             for (int i = 0; i < _currentData.Clicks.Count; i++)
                 if (_currentData.Clicks[i].TsMs <= cutoff) s.Clicks.Add(_currentData.Clicks[i]);
@@ -758,6 +770,8 @@ namespace MouseHeatmapApp
                 if (_currentData.Drags[i].TsStartMs <= cutoff) s.Drags.Add(_currentData.Drags[i]);
             for (int i = 0; i < _currentData.Moves.Count; i++)
                 if (_currentData.Moves[i].TsMs <= cutoff) s.Moves.Add(_currentData.Moves[i]);
+            for (int i = 0; i < _currentData.Wheels.Count; i++)
+                if (_currentData.Wheels[i].TsMs <= cutoff) s.Wheels.Add(_currentData.Wheels[i]);
             return s;
         }
 

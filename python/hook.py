@@ -20,6 +20,7 @@ WM_QUIT = 0x0012
 WM_KEYDOWN = 0x0100
 WM_SYSKEYDOWN = 0x0104
 WM_MOUSEMOVE = 0x0200
+WM_MOUSEWHEEL = 0x020A
 WM_LBUTTONDOWN = 0x0201
 WM_LBUTTONUP = 0x0202
 WM_RBUTTONDOWN = 0x0204
@@ -35,7 +36,21 @@ DRAG_POINT_STEP_PX = 3.0
 MOVE_SAMPLE_STEP_PX = 14.0
 MOVE_SAMPLE_INTERVAL_MS = 45
 TYPING_WINDOW_MS = 5000
-_IGNORED_VK = {0x10, 0x11, 0x12, 0x14, 0x1B, 0x5B, 0x5C, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5}
+VK_TAB = 0x09
+VK_PRIOR = 0x21
+VK_NEXT = 0x22
+VK_END = 0x23
+VK_HOME = 0x24
+VK_LEFT = 0x25
+VK_UP = 0x26
+VK_RIGHT = 0x27
+VK_DOWN = 0x28
+VK_INSERT = 0x2D
+VK_DELETE = 0x2E
+_IGNORED_VK = frozenset({0x10, 0x11, 0x12, 0x14, 0x1B, 0x5B, 0x5C, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, VK_TAB, VK_PRIOR, VK_NEXT, VK_END, VK_HOME, VK_LEFT, VK_UP, VK_RIGHT, VK_DOWN, VK_INSERT, VK_DELETE})
+
+def is_ignored_vk(vk_code: int) -> bool:
+    return int(vk_code) in _IGNORED_VK
 
 
 class _POINT(ctypes.Structure):
@@ -168,7 +183,7 @@ class MouseTracer:
         def _low_level_kb_proc(nCode: int, wParam: int, lParam: int) -> int:
             if nCode >= 0 and not self.paused and lParam and wParam in (WM_KEYDOWN, WM_SYSKEYDOWN):
                 kb = ctypes.cast(lParam, ctypes.POINTER(_KBDLLHOOKSTRUCT)).contents
-                if int(kb.vkCode) not in _IGNORED_VK:
+                if not is_ignored_vk(int(kb.vkCode)):
                     ts_ms = int(time.time() * 1000)
                     with self._queue_lock:
                         self._raw_queue.append((int(wParam), 0, 0, 0, ts_ms))
@@ -217,6 +232,7 @@ class MouseTracer:
         clicks: list[list[Any]] = []
         drags: list[tuple[int, int, str, int, int, int, int, float, float, str]] = []
         moves: list[tuple[int, int, int]] = []
+        wheels: list[tuple[int, int, int, int]] = []
         pending_db_updates: dict[int, tuple[int, int]] = {}
         new_click_batches: list[tuple[int, dict[str, Any]]] = []
 
@@ -242,6 +258,11 @@ class MouseTracer:
                             pending_db_updates[pc["db_id"]] = (pc["key_count"], pc["first_delay"])
                     else:
                         self._pending_click = None
+                continue
+
+            if msg_id == WM_MOUSEWHEEL:
+                delta = ctypes.c_short((mouse_data >> 16) & 0xFFFF).value
+                wheels.append((ts_ms, x, y, delta))
                 continue
 
             if msg_id == WM_MOUSEMOVE:
@@ -313,8 +334,8 @@ class MouseTracer:
         for db_id, (k_cnt, d_ms) in pending_db_updates.items():
             self.storage.update_click_typing(db_id, k_cnt, d_ms)
 
-        if clicks or drags or moves:
-            inserted_ids = self.storage.insert_batch([tuple(c) for c in clicks], drags, moves)
+        if clicks or drags or moves or wheels:
+            inserted_ids = self.storage.insert_batch([tuple(c) for c in clicks], drags, moves, wheels)
             for idx, pc in new_click_batches:
                 if idx < len(inserted_ids):
                     pc["db_id"] = inserted_ids[idx]

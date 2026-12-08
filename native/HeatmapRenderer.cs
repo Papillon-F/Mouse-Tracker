@@ -20,6 +20,7 @@ namespace MouseHeatmapApp
         public bool ShowClicks = true;
         public bool ShowTypingClicks = true;
         public bool ShowMoves = false;
+        public bool ShowWheels = true;
         public bool ShowMonitors = true;
         public double PlaybackProgress = 1.0;
     }
@@ -97,8 +98,9 @@ namespace MouseHeatmapApp
             bool incNormalClicks = (opts.Mode == "drags_clicks" || opts.Mode == "clicks" || opts.Mode == "all") && opts.ShowClicks;
             bool incTypingClicks = (opts.Mode == "drags_clicks" || opts.Mode == "clicks" || opts.Mode == "typing_clicks" || opts.Mode == "all") && opts.ShowTypingClicks;
             if (opts.Mode == "typing_clicks") incTypingClicks = true;
-            bool incDrags = opts.Mode == "drags_clicks" || opts.Mode == "drags" || opts.Mode == "all";
+            bool incDrags = (opts.Mode == "drags_clicks" || opts.Mode == "drags" || opts.Mode == "all") && opts.ShowDrags;
             bool incMoves = opts.Mode == "all";
+            bool incWheels = (opts.Mode == "drags_clicks" || opts.Mode == "all") && opts.ShowWheels;
 
             if (incMoves)
             {
@@ -106,6 +108,15 @@ namespace MouseHeatmapApp
                 {
                     MoveEvent m = data.Moves[i];
                     StampPoint((m.X + ox) * heatScale, (m.Y + oy) * heatScale, stampStrength * 0.35f, brushR);
+                }
+            }
+
+            if (incWheels)
+            {
+                for (int i = 0; i < data.Wheels.Count; i++)
+                {
+                    WheelEvent w = data.Wheels[i];
+                    StampPoint((w.X + ox) * heatScale, (w.Y + oy) * heatScale, stampStrength * 0.65f, brushR);
                 }
             }
 
@@ -252,6 +263,14 @@ namespace MouseHeatmapApp
                 }
             }
 
+            if (opts.ShowWheels && (opts.Mode == "drags_clicks" || opts.Mode == "all"))
+            {
+                for (int i = 0; i < slice.Wheels.Count; i++)
+                {
+                    DrawWheelMarker(g, slice.Wheels[i], scale, offsetX, offsetY);
+                }
+            }
+
             if (opts.ShowDrags && opts.Mode != "clicks" && opts.Mode != "typing_clicks")
             {
                 for (int i = 0; i < slice.Drags.Count; i++)
@@ -355,6 +374,21 @@ namespace MouseHeatmapApp
             using (Brush ab = new SolidBrush(strokeColor))
             {
                 g.FillPolygon(ab, arrow);
+            }
+        }
+
+        private static void DrawWheelMarker(Graphics g, WheelEvent w, double scale, double offsetX, double offsetY)
+        {
+            float x = (float)(w.X * scale + offsetX);
+            float y = (float)(w.Y * scale + offsetY);
+            Color color = w.Delta >= 0 ? Color.FromArgb(251, 191, 36) : Color.FromArgb(45, 212, 191);
+            using (Pen pen = new Pen(color, 1.4f))
+            using (Brush brush = new SolidBrush(color))
+            {
+                g.DrawEllipse(pen, x - 5, y - 5, 10, 10);
+                float dir = w.Delta >= 0 ? -1f : 1f;
+                PointF[] arrow = new PointF[] { new PointF(x, y + dir * 7), new PointF(x - 3, y + dir * 2), new PointF(x + 3, y + dir * 2) };
+                g.FillPolygon(brush, arrow);
             }
         }
 

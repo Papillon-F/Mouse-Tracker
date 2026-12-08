@@ -17,6 +17,7 @@ namespace MouseHeatmapApp
         public const int WM_KEYDOWN = 0x0100;
         public const int WM_SYSKEYDOWN = 0x0104;
         public const int WM_MOUSEMOVE = 0x0200;
+        public const int WM_MOUSEWHEEL = 0x020A;
         public const int WM_LBUTTONDOWN = 0x0201;
         public const int WM_LBUTTONUP = 0x0202;
         public const int WM_RBUTTONDOWN = 0x0204;
@@ -339,10 +340,12 @@ namespace MouseHeatmapApp
 
         private static bool IsModifierOrNavIgnoreKey(uint vk)
         {
-            // Ignore standalone modifier / lock / escape keys so Ctrl+Click or Shift+Click stays a normal click
-            return vk == 0x10 || vk == 0x11 || vk == 0x12 ||
-                   vk == 0xA0 || vk == 0xA1 || vk == 0xA2 || vk == 0xA3 || vk == 0xA4 || vk == 0xA5 ||
-                   vk == 0x5B || vk == 0x5C || vk == 0x14 || vk == 0x1B;
+            // Ignore modifiers, locks, escape, tab and navigation keys so they do not promote a click to typing.
+            return vk == 0x09 || vk == 0x10 || vk == 0x11 || vk == 0x12 ||
+                   vk == 0x14 || vk == 0x1B || vk == 0x2D || vk == 0x2E ||
+                   (vk >= 0x21 && vk <= 0x28) ||
+                   vk == 0x5B || vk == 0x5C ||
+                   vk == 0xA0 || vk == 0xA1 || vk == 0xA2 || vk == 0xA3 || vk == 0xA4 || vk == 0xA5;
         }
 
         private void WriterLoop()
